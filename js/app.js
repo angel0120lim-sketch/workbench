@@ -26,6 +26,7 @@ function registerModule(id, renderer) { MODULE_RENDERERS[id] = renderer; }
 // ========== 初始化 ==========
 async function init() {
   await DB.openDB();
+  initTheme();
   renderNav();
   showDate();
   loadAvatar();
@@ -33,7 +34,101 @@ async function init() {
   initMiniCalendar();
   initPomodoro();
   initStickyNotes();
+  initHeaderButtons();
   navigate('dashboard');
+}
+
+// ========== 白天/黑夜主题 ==========
+function initTheme() {
+  const saved = DB.lsGet('theme', 'light');
+  applyTheme(saved);
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.textContent = theme === 'dark' ? '🌙' : '☀️';
+    btn.title = theme === 'dark' ? '当前：黑夜模式（点击切换白天）' : '当前：白天模式（点击切换黑夜）';
+  }
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  DB.lsSet('theme', next);
+  applyTheme(next);
+  toast(next === 'dark' ? '已切换至黑夜模式 🌙' : '已切换至白天模式 ☀️', 'success');
+}
+
+// ========== 手动保存全部数据 ==========
+async function saveAllData() {
+  const btn = document.getElementById('save-all-btn');
+  if (btn) {
+    btn.classList.add('saving');
+    setTimeout(() => btn.classList.remove('saving'), 600);
+  }
+
+  try {
+    // 收集所有 IndexedDB store 数据
+    const allData = {};
+    const storeNames = Object.keys(DB.STORES);
+    for (const key of storeNames) {
+      const storeName = DB.STORES[key];
+      try {
+        const records = await DB.getAll(storeName);
+        allData[key] = records;
+      } catch (e) {
+        allData[key] = [];
+      }
+    }
+
+    // 收集 localStorage 数据
+    const lsData = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('wb_')) {
+        try { lsData[k] = JSON.parse(localStorage.getItem(k)); } catch {}
+      }
+    }
+
+    const backup = {
+      _meta: {
+        app: '工作台',
+        version: 'v6.0',
+        exportTime: new Date().toISOString(),
+        storeCount: storeNames.length,
+        totalRecords: Object.values(allData).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0),
+      },
+      indexedDB: allData,
+      localStorage: lsData,
+    };
+
+    const json = JSON.stringify(backup, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    a.href = url;
+    a.download = `workbench-backup-${ts}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast(`已保存全部数据（${backup._meta.totalRecords} 条记录）💾`, 'success');
+  } catch (e) {
+    console.error('Save all failed:', e);
+    toast('保存失败，请重试', 'error');
+  }
+}
+
+// ========== Header 按钮 ==========
+function initHeaderButtons() {
+  const themeBtn = document.getElementById('theme-toggle');
+  if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+  const saveBtn = document.getElementById('save-all-btn');
+  if (saveBtn) saveBtn.addEventListener('click', saveAllData);
 }
 
 // 导航渲染
@@ -385,6 +480,7 @@ window.App = {
   navigate, registerModule, openModal, closeModal, toast,
   formatDate, getTodayStr, getMonthStr, getMonthLabel, formatMoney,
   fileToBase64, DB,
+  toggleTheme, saveAllData,
 };
 
 // ========== 桌面 ==========
