@@ -129,6 +129,65 @@ function initHeaderButtons() {
   if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
   const saveBtn = document.getElementById('save-all-btn');
   if (saveBtn) saveBtn.addEventListener('click', saveAllData);
+  const restoreBtn = document.getElementById('restore-btn');
+  if (restoreBtn) restoreBtn.addEventListener('click', () => {
+    document.getElementById('restore-file-input').click();
+  });
+  const fileInput = document.getElementById('restore-file-input');
+  if (fileInput) fileInput.addEventListener('change', restoreData);
+}
+
+// ========== 导入恢复数据 ==========
+async function restoreData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
+
+    if (!backup.indexedDB && !backup._meta) {
+      toast('文件格式不正确，请选择工作台备份文件', 'error');
+      return;
+    }
+
+    let restoredCount = 0;
+
+    // 恢复 IndexedDB 数据
+    if (backup.indexedDB) {
+      for (const [key, records] of Object.entries(backup.indexedDB)) {
+        const storeName = DB.STORES[key];
+        if (!storeName || !Array.isArray(records)) continue;
+        // 先清空再写入
+        await DB.clear(storeName);
+        for (const record of records) {
+          try {
+            await DB.update(storeName, record);
+            restoredCount++;
+          } catch (e) {
+            console.warn('Restore failed for record in', key, e);
+          }
+        }
+      }
+    }
+
+    // 恢复 localStorage 数据
+    if (backup.localStorage) {
+      for (const [k, v] of Object.entries(backup.localStorage)) {
+        if (k.startsWith('wb_')) {
+          try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+        }
+      }
+    }
+
+    toast(`已恢复 ${restoredCount} 条记录 📂`, 'success');
+    // 重新加载当前页面
+    setTimeout(() => navigate(currentModule), 800);
+  } catch (e) {
+    console.error('Restore failed:', e);
+    toast('恢复失败，文件可能已损坏', 'error');
+  }
 }
 
 // 导航渲染
@@ -480,7 +539,7 @@ window.App = {
   navigate, registerModule, openModal, closeModal, toast,
   formatDate, getTodayStr, getMonthStr, getMonthLabel, formatMoney,
   fileToBase64, DB,
-  toggleTheme, saveAllData,
+  toggleTheme, saveAllData, restoreData,
 };
 
 // ========== 桌面 ==========
