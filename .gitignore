@@ -1,0 +1,9 @@
+# Backup files
+workbench-backup-*.json
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Server
+__pycache__/

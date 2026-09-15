@@ -4,7 +4,7 @@
  */
 
 const DB_NAME = 'WorkbenchDB';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 // 数据库 store 定义
 const STORES = {
@@ -27,6 +27,8 @@ const STORES = {
   cakeRecipes: 'cakeRecipes',       // 蛋糕食谱
   cakeDesigns: 'cakeDesigns',       // 蛋糕造型
   businessOrders: 'businessOrders', // 烘焙订单
+  materialPrices: 'materialPrices', // 材料固定售价表
+  shoppingList: 'shoppingList',     // 购买清单
   smPlans: 'smPlans',               // 自媒体内容计划
   smAccounts: 'smAccounts',         // 自媒体账号数据
   smInspirations: 'smInspirations', // 自媒体灵感
